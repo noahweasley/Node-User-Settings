@@ -1,17 +1,11 @@
 # Changelog
 
-All notable changes to this project are documented here. Release entries are derived from the repository's Git history and tags.
+All notable changes to this project are documented here.
 
 ## [2.0.0] - 2026-12-31
 
 ### Added
 
-- Added asynchronous, synchronous, and callback-based APIs for reading, writing,
-  checking, and deleting preference values and files.
-- Added APIs for serializing and deserializing complete preference objects.
-- Added optional per-operation preference filenames and Electron storage
-  initialization options.
-- Added argument and object validation helpers with custom error classes.
 - Added JSDoc types for initialization options, JSON-compatible settings values,
   callbacks, and the public API.
 - Added generated TypeScript declarations via `npm run generate:types` and
@@ -20,6 +14,7 @@ All notable changes to this project are documented here. Release entries are der
   type-checking and declaration generation into `npm run format`.
 - Added test defaults that let the Jest suite run without a local `.env` file,
   and documented generated test files.
+- Fix tests not running collectively
 
 ### Changed
 
