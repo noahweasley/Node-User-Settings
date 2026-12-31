@@ -31,14 +31,23 @@ const path = require("path");
 const fsp = require("fs/promises");
 const fs = require("fs");
 
+/** @type {typeof import("electron")} */
 let electron;
 
+/**
+ * Creates a node-user-settings API instance.
+ *
+ * @param {import("./types.js").InitializationConfig} [config={}]
+ */
 function __exports(config = {}) {
   // eslint-disable-next-line prefer-const
   let { preferenceFileDir, preferenceFileName, fileName, fileExt, electronFilePath, useElectronStorage = true } = config;
 
   let electronStorageErrorCaught = false;
-  let defaultPreferenceFilePath, optionalPreferenceFilePath;
+  /** @type {string | undefined} */
+  let defaultPreferenceFilePath;
+  /** @type {string | undefined} */
+  let optionalPreferenceFilePath;
 
   // still provide backward compatibility for electron applications still initializing the storage file path
 
@@ -71,11 +80,16 @@ function __exports(config = {}) {
   //           Main APIS             //
   //---------------------------------//
 
+  /**
+   * @param {string | null | undefined} optionalFileName
+   * @returns {string}
+   */
   function getPreferenceFilePath(optionalFileName) {
     // throw error if not initialized
-    if (electronStorageErrorCaught) {
-      throw new IllegalStateError("Electron storage is used by default, disable this if not running in an Electron app");
-    } else if (!defaultPreferenceFilePath) {
+    if (!defaultPreferenceFilePath) {
+      if (electronStorageErrorCaught) {
+        throw new IllegalStateError("Electron storage is used by default, disable this if not running in an Electron app");
+      }
       throw new InitializationError("You failed to initialize the preference API, no proper file path was found");
     }
 
@@ -117,11 +131,15 @@ function __exports(config = {}) {
       throw new IllegalStateError("Electron storage was not enabled or not running in an Electron application");
     }
     electronFilePath = filePath;
-    initializeElectronStorage();
+    try {
+      initializeElectronStorage();
+    } catch (err) {
+      electronStorageErrorCaught = true;
+    }
   }
 
   /**
-   * @param   {boolean}  					isAbsolute  flag indicating if the returned path should be absolute or relative
+   * @param {boolean} [isAbsolute] flag indicating if the returned path should be absolute or relative
    * @returns {string}        					      the file path to use in Electron applications
    * @throws  {IllegalStateError}   					if electron file storage was not enabled. Might also throw a generic error if not running in an Electron application
    */
@@ -186,21 +204,21 @@ function __exports(config = {}) {
   /**
    * Asynchronously replaces all data in preference
    *
-   * @param 	{JSON}              preferenceOb     - a JSON object to be serialized and persisted
-   * @param 	{string}            optionalFileName - an optional filename used to persist the settings. This can be left null
+   * @param {import("./types.js").JsonObject} preferenceOb - a JSON object to be serialized and persisted
+   * @param {string} [optionalFileName] an optional filename used to persist the settings
    * @returns {Promise<boolean>}                    a Promise that resolves to a boolean indicating if it was persisted
    */
   async function serialize(preferenceOb, optionalFileName) {
-    validateStrings(optionalFileName);
+    optionalFileName && validateStrings(optionalFileName);
     return await setPreferences(preferenceOb, optionalFileName);
   }
 
   /**
    * Asynchronously replaces all data in preference
    *
-   * @param {JSON}     preferenceOb      - a JSON object to be serialized and persisted
-   * @param {string}   optionalFileName  - an optional filename used to persist the settings. This can be left _null_
-   * @param {Function} callbackfn        - a Node-Js qualified callback with any IllegalArgumentError that occurred as the first argument and a boolean as the second argument, indicating if the file was successfully persisted
+   * @param {import("./types.js").JsonObject} preferenceOb - a JSON object to be serialized and persisted
+   * @param {string | null} [optionalFileName] an optional filename used to persist the settings
+   * @param {import("./types.js").BooleanCallback} [callbackfn] callback receiving the operation error and result
    */
   function serialize_c(preferenceOb, optionalFileName, callbackfn = requireFunction) {
     validateObject(preferenceOb);
@@ -211,8 +229,8 @@ function __exports(config = {}) {
   /**
    * Synchronously replaces all data in preference
    *
-   * @param 	{JSON}     preferenceOb     - a JSON object to be serialized and persisted
-   * @param 	{string}   optionalFileName - an optional filename used to persist the settings. This can be left null
+   * @param {import("./types.js").JsonObject} preferenceOb - a JSON object to be serialized and persisted
+   * @param {string} [optionalFileName] an optional filename used to persist the settings
    * @returns {boolean}                    true if it was persisted
    */
   function serializeSync(preferenceOb, optionalFileName) {
@@ -224,7 +242,7 @@ function __exports(config = {}) {
   /**
    * Asynchronously retrieves all the data in preference
    *
-   * @param 	{string}            optionalFileName - an optional filename used to persist the settings. This can be left null
+   * @param {string} [optionalFileName] an optional filename used to persist the settings
    * @returns {Promise<string>}                    a Promise that resolves to the persisted object as it exists in preference
    */
   async function deserialize(optionalFileName) {
@@ -235,7 +253,7 @@ function __exports(config = {}) {
   /**
    * Synchronously retrieves all the data in preference
    *
-   * @param 	{string}   optionalFileName - an optional filename used to persist the settings. This can be left null
+   * @param {string} [optionalFileName] an optional filename used to persist the settings
    * @returns {string}                    the persisted object as it exists in preference
    */
   function deserializeSync(optionalFileName) {
@@ -246,8 +264,8 @@ function __exports(config = {}) {
   /**
    * Asynchronously retrieves all the data in preference
    *
-   * @param {string}   optionalFileName - an  optional filename used to persist the settings. This can be left null
-   * @param {Function} callbackfn       - a Node-Js qualified callback with any error that occurred as the first
+   * @param {string | null} [optionalFileName] an optional filename used to persist the settings
+   * @param {import("./types.js").JsonObjectCallback} [callbackfn] callback receiving the operation error and settings object
    *                                      argument and a string as the second argument, representing the data that was deserialized and retrieved
    */
   function deserialize_c(optionalFileName, callbackfn = requireFunction) {
@@ -257,7 +275,7 @@ function __exports(config = {}) {
   /**
    * Asynchronously deletes the preference file
    *
-   * @param 	{string}            optionalFileName - an optional filename in which the corresponding file would be deleted. This can be left null
+   * @param {string} [optionalFileName] an optional filename in which the corresponding file would be deleted
    * @returns {Promise<boolean>}                     a Promise that resolves to a boolean, indicating if the file was deleted
    */
   async function deleteFile(optionalFileName) {
@@ -274,11 +292,11 @@ function __exports(config = {}) {
   /**
    * Synchronously deletes the preference file
    *
-   * @param 	{string}    optionalFileName - an optional filename in which the corresponding file would be deleted. This can be left null
+   * @param {string} [optionalFileName] an optional filename in which the corresponding file would be deleted
    * @returns {boolean}                 	   a boolean indicating if the file was deleted
    */
   function deleteFileSync(optionalFileName) {
-    validateStrings(optionalFileName);
+    optionalFileName && validateStrings(optionalFileName);
     const filePath = getPreferenceFilePath(optionalFileName);
 
     try {
@@ -292,16 +310,21 @@ function __exports(config = {}) {
   /**
    * Asynchronously deletes the preference file
    *
-   * @param {string}   optionalFileName - an optional filename in which the corresponding file would be deleted. This can be left null
-   * @param {Function} callbackfn       - a Node-Js qualified callback with any error that occurred as the first argument and a boolean as the second argument, indicating if the file was successfully deleted
+   * @param {string | null} [optionalFileName] an optional filename in which the corresponding file would be deleted
+   * @param {import("./types.js").BooleanCallback} [callbackfn] callback receiving the operation error and result
    */
   function deleteFile_c(optionalFileName, callbackfn = requireFunction) {
-    validateStrings(optionalFileName);
+    optionalFileName && validateStrings(optionalFileName);
     const filePath = getPreferenceFilePath(optionalFileName);
     fs.unlink(filePath, (err) => callbackfn(err, err ? false : true));
   }
 
-  // asynchronously read the preference file from disk and then return an object representation of the file
+  /**
+   * Asynchronously reads the preference file and returns its object representation.
+   *
+   * @param {string | null | undefined} optionalFileName
+   * @returns {Promise<import("./types.js").JsonObject>}
+   */
   async function getPreferences(optionalFileName) {
     optionalFileName && validateStrings(optionalFileName);
     const filePath = getPreferenceFilePath(optionalFileName);
@@ -317,7 +340,7 @@ function __exports(config = {}) {
       let filehandle;
       try {
         filehandle = await fsp.open(filePath, "wx+");
-        await fsp.writeFile(filehandle, "{}", "utf-8");
+        await fsp.writeFile(filehandle, "{}", { encoding: "utf-8" });
       } catch (err) {
         if (err.code === "EEXIST") return {};
         else if (err.code === "ENOENT") createPreferenceDirectory(filePath);
@@ -326,9 +349,13 @@ function __exports(config = {}) {
         await filehandle?.close();
       }
 
-      async function createPreferenceDirectory() {
+      /**
+       * @param {string} filePath
+       * @returns {Promise<void>}
+       */
+      async function createPreferenceDirectory(filePath) {
         try {
-          await fsp.mkdir(preferenceFileDir, {
+          await fsp.mkdir(path.dirname(filePath), {
             recursive: true
           });
           // eslint-disable-next-line no-empty
@@ -339,7 +366,12 @@ function __exports(config = {}) {
     }
   }
 
-  // synchronously reads the preference file from disk and then return an object representation of the file
+  /**
+   * Synchronously reads the preference file and returns its object representation.
+   *
+   * @param {string | null | undefined} optionalFileName
+   * @returns {import("./types.js").JsonObject}
+   */
   function getPreferencesSync(optionalFileName) {
     optionalFileName && validateStrings(optionalFileName);
     const filePath = getPreferenceFilePath(optionalFileName);
@@ -360,13 +392,18 @@ function __exports(config = {}) {
       }
 
       function createPreferenceDirectorySync() {
-        fs.mkdirSync(preferenceFileDir, { recursive: true });
+        fs.mkdirSync(path.dirname(filePath), { recursive: true });
         return {};
       }
     }
   }
 
   // asynchronously reads the preference file from disk and then return an object representation of the file
+  /**
+   * @param {string | null | undefined} optionalFileName
+   * @param {(error: Error | null, preference?: import("./types.js").JsonObject) => void} callbackfn
+   * @returns {void}
+   */
   function getPreferencesWithCallback(optionalFileName, callbackfn = requireFunction) {
     optionalFileName && validateStrings(optionalFileName);
 
@@ -385,26 +422,40 @@ function __exports(config = {}) {
       }
     });
 
+    /**
+     * @param {(error: Error | null, preference?: import("./types.js").JsonObject) => void} callbackfn
+     * @returns {void}
+     */
     function createPreferenceFile(callbackfn) {
       fs.open(filePath, "wx+", function (err, fd) {
         if (err /* file not found or some other error occurred */) {
-          return createPreferenceDirectory(fd, callbackfn);
+          return createPreferenceDirectory(callbackfn);
         } else {
-          fs.writeFile(fd, "{}", { encoding: "utf-8" }, (err) => callbackfn(err, {}));
+          fs.writeFile(fd, "{}", { encoding: "utf-8" }, (writeError) => {
+            fs.close(fd, (closeError) => callbackfn(writeError || closeError, {}));
+          });
         }
       });
 
       // create file directory
-      function createPreferenceDirectory(fd, callbackfn) {
-        fs.mkdir(filePath, { recursive: true }, function (err) {
+      /**
+       * @param {(error: Error | null, preference?: import("./types.js").JsonObject) => void} callbackfn
+       * @returns {void}
+       */
+      function createPreferenceDirectory(callbackfn) {
+        fs.mkdir(path.dirname(filePath), { recursive: true }, function (err) {
           callbackfn(err, {});
-          fd?.close();
         });
       }
     }
   }
 
   // asynchronously writes to file, the JSON object specified by *preferenceOb*
+  /**
+   * @param {import("./types.js").JsonObject} preferenceOb
+   * @param {string | null | undefined} optionalFileName
+   * @returns {Promise<boolean>}
+   */
   async function setPreferences(preferenceOb, optionalFileName) {
     validateObject(preferenceOb);
     optionalFileName && validateStrings(optionalFileName);
@@ -421,6 +472,11 @@ function __exports(config = {}) {
   }
 
   // synchronously writes to file, the JSON object specified by *preferenceOb*
+  /**
+   * @param {import("./types.js").JsonObject} preferenceOb
+   * @param {string | null | undefined} optionalFileName
+   * @returns {boolean}
+   */
   function setPreferencesSync(preferenceOb, optionalFileName) {
     const filePath = getPreferenceFilePath(optionalFileName);
     const preference = JSON.stringify(preferenceOb);
@@ -434,9 +490,15 @@ function __exports(config = {}) {
   }
 
   // asynchronously writes to file, the JSON object specified by "preferenceOb"
+  /**
+   * @param {import("./types.js").JsonObject} preferenceOb
+   * @param {string | null | undefined} optionalFileName
+   * @param {import("./types.js").BooleanCallback} callbackfn
+   * @returns {void}
+   */
   function setPreferencesWithCallback(preferenceOb, optionalFileName, callbackfn) {
     validateObject(preferenceOb);
-    validateStrings(optionalFileName);
+    optionalFileName && validateStrings(optionalFileName);
 
     const filePath = getPreferenceFilePath(optionalFileName);
     const preference = JSON.stringify(preferenceOb);
@@ -448,11 +510,12 @@ function __exports(config = {}) {
    * Asynchronously checks if a key exists
    *
    * @param	  {string}           key              - the key in the preference in which it's value would be checked for it's existence
-   * @param 	{string}           optionalFileName - an optional filename used to do the check. This can be left null
-   * @returns {Promise<boolean}                     a Promise that resolves to a boolean; indicating if the key exists in the persisted preference
+   * @param {string} [optionalFileName] an optional filename used to do the check
+   * @returns {Promise<boolean>}                    a Promise that resolves to a boolean indicating whether the key exists
    */
   async function hasKey(key, optionalFileName) {
-    validateStrings(key, optionalFileName);
+    validateStrings(key);
+    optionalFileName && validateStrings(optionalFileName);
 
     const preferenceOb = await getPreferences(optionalFileName);
     return Object.keys(preferenceOb).includes(key);
@@ -462,7 +525,7 @@ function __exports(config = {}) {
    * Synchronously checks if a key exists
    *
    * @param 	{string}   key              - the key in the preference in which it's value would be checked for it's existence
-   * @param 	{string}   optionalFileName - an optional filename used to do the check. This can be left null
+   * @param {string} [optionalFileName] an optional filename used to do the check
    * @returns {boolean}                     a boolean; indicating if the key exists in the persisted preference
    */
   function hasKeySync(key, optionalFileName) {
@@ -477,8 +540,8 @@ function __exports(config = {}) {
    * Asynchronously checks if a key exists
    *
    * @param {string}    key               - the key in the preference in which it's value would be checked for it's existence
-   * @param {string}    optionalFileName  - an optional filename used to do the check. This can be left null
-   * @param {Function}  callbackfn        - a Node-Js qualified callback with any error that occurred as the first argument and a boolean as the second argument, indicating if the key exists in the persisted preference
+   * @param {string | null} optionalFileName an optional filename used to do the check
+   * @param {import("./types.js").HasKeyCallback} callbackfn - callback receiving the operation error and key existence
    */
   function hasKey_c(key, optionalFileName, callbackfn) {
     validateStrings(key);
@@ -493,9 +556,9 @@ function __exports(config = {}) {
   /**
    * Gets a value asynchronously
    *
-   * @param 	{string}            optionalFileName  - an optional filename used to do the check. This can be left null
-   * @param 	{string}            key               - the key in the preference in which it's value would be retrieved
-   * @param 	{string}            defaultValue      - a default value to be used if that key has never been set
+   * @param {string} key the key whose value should be retrieved
+   * @param {string} [defaultValue] value to return if the key has never been set
+   * @param {string} [optionalFileName] optional preference filename
    * @returns {Promise<string>}                     	a Promise that resolves to a string. The value which was mapped to the key specified
    */
   async function getState(key, defaultValue, optionalFileName) {
@@ -515,9 +578,9 @@ function __exports(config = {}) {
   /**
    * Gets a value synchronously
    *
-   * @param 	{string}    optionalFileName - an optional filename used to persist the settings. This can be left null
-   * @param 	{*}         defaultValue     - the default value to be retrieved if that key has never been set
-   * @param 	{string}    key              - an optional filename used to persist the settings. This can be left null
+   * @param {string} key the key whose value should be retrieved
+   * @param {string | null} [defaultValue] value to return if the key has never been set
+   * @param {string} [optionalFileName] optional preference filename
    * @returns {string}                     the value which was mapped to the key specified
    */
   function getStateSync(key, defaultValue, optionalFileName) {
@@ -535,10 +598,10 @@ function __exports(config = {}) {
   /**
    * Gets a value asynchronously
    *
-   * @param {string}   key               - the key in the preference in which it's value would be retrieved
-   * @param {string}   optionalFileName  - an optional filename used to persist the settings. This can be left _null_
-   * @param {*}        defaultValue      - the default value to be retrieved if that key has never been set
-   * @param {Function} callbackfn        - a Node-Js qualified callback with any error that occurred as the first argument and a string as the second argument, representing the value which was mapped to the key specified
+   * @param {string} key the key whose value should be retrieved
+   * @param {string | null} defaultValue value to return if the key has never been set
+   * @param {string | null} optionalFileName optional preference filename
+   * @param {import("./types.js").StringCallback} [callbackfn] callback receiving the operation error and value
    */
   function getState_c(key, defaultValue, optionalFileName, callbackfn = requireFunction) {
     validateStrings(key);
@@ -561,12 +624,12 @@ function __exports(config = {}) {
   /**
    *  Gets multiple value simultaneously and asynchronously
    *
-   * @param	  {string}             optionalFileName - an optional filename used to persist the settings. This can be left null
-   * @param   {string[]}           states           - an array of keys of which values would be retrieved
+   * @param {string[]} states keys whose values should be retrieved
+   * @param {string} [optionalFileName] optional preference filename
    * @returns {Promise<string[]>}                     a Promise that resolves an Array; A list of all the values that were retrieved
    */
   async function getStates(states, optionalFileName) {
-    validateStrings(optionalFileName);
+    optionalFileName && validateStrings(optionalFileName);
     validateArray(states);
 
     const preferenceOb = await getPreferences(optionalFileName);
@@ -578,12 +641,12 @@ function __exports(config = {}) {
   /**
    * Gets multiple value simultaneously and synchronously
    *
-   * @param 	{string[]}   states           	- an array of keys of which values would be retrieved
-   * @param 	{string}     optionalFileName 	- an optional filename used to persist the settings. This can be left null
+   * @param {string[]} states keys whose values should be retrieved
+   * @param {string} [optionalFileName] optional preference filename
    * @returns {string[]}                    	a list of all the values that were retrieved
    */
   function getStatesSync(states, optionalFileName) {
-    validateStrings(optionalFileName);
+    optionalFileName && validateStrings(optionalFileName);
     validateArray(states);
 
     const preferenceOb = getPreferencesSync(optionalFileName);
@@ -595,12 +658,12 @@ function __exports(config = {}) {
   /**
    * Gets multiple value simultaneously and asynchronously
 /   *
-   * @param {string}   optionalFileName - optional filename used to persist the settings. This can be left null
-   * @param {string[]} states           - an array of keys of which values would be retrieved
-   * @param {Function} callbackfn       - a qualified callback function with error as the first argument and an array as the second argument, representing a list of all the values that were retrieved
+   * @param {string[]} states keys whose values should be retrieved
+   * @param {string | null} optionalFileName optional preference filename
+   * @param {import("./types.js").StringArrayCallback} [callbackfn] callback receiving the operation error and values
    */
   function getStates_c(states, optionalFileName, callbackfn = requireFunction) {
-    validateStrings(optionalFileName);
+    optionalFileName && validateStrings(optionalFileName);
     validateArray(states);
 
     getPreferencesWithCallback(optionalFileName, function (err, preferenceOb) {
@@ -616,9 +679,9 @@ function __exports(config = {}) {
   /**
    * Sets a value synchronously
    *
-   * @param {string}    optionalFileName  - an optional filename used to persist the settings. This can be left null
-   * @param {string}    key               - the key in the preference in which it's value would be set
-   * @param {*}         value             - the value to be set and mapped to the key
+   * @param {string} key the key to set
+   * @param {import("./types.js").JsonValue} value the value to set
+   * @param {string} [optionalFileName] optional preference filename
    * @returns {boolean}                     true if the operation was successful
    */
   function setStateSync(key, value, optionalFileName) {
@@ -634,9 +697,9 @@ function __exports(config = {}) {
   /**
    * Sets a value asynchronously
    *
-   * @param 	{string}             key              - the key in the preference in which it's value would be set
-   * @param 	{*}                  value            - the value to be set and mapped to the key
-   * @param 	{string}             optionalFileName - an optional filename used to persist the settings. This can be left null
+   * @param {string} key the key to set
+   * @param {import("./types.js").JsonValue} value the value to set
+   * @param {string} [optionalFileName] optional preference filename
    * @returns {Promise<boolean>}                    	a Promise that resolves to a boolean; indicating if the operation was successful or not
    */
   async function setState(key, value, optionalFileName) {
@@ -652,10 +715,10 @@ function __exports(config = {}) {
   /**
    *  Sets a value asynchronously
    *
-   * @param {string}    optionalFileName  - an optional filename used to persist the settings. This can be left null
-   * @param {string}    key               - the key in the preference in which it's value would be set
-   * @param {*}         value             - the value to be set and mapped to the key
-   * @param {Function}  callbackfn        - a Node-Js qualified callback with any error that occurred as the first argument and a boolean as the second argument, indicating if the operation was successful or not
+   * @param {string} key the key to set
+   * @param {import("./types.js").JsonValue} value the value to set
+   * @param {string | null} optionalFileName optional preference filename
+   * @param {import("./types.js").BooleanCallback} [callbackfn] callback receiving the operation error and result
    */
   function setState_c(key, value, optionalFileName, callbackfn = requireFunction) {
     validateStrings(key);
@@ -674,13 +737,13 @@ function __exports(config = {}) {
   /**
    * asynchronously sets the states of a user preference using a JSON object containing key-value pairs
    *
-   * @param  	{JSON}               states            - a map with the key-value pair to be persisted
-   * @param 	{string}             optionalFileName  - an optional filename used to persist the settings. This can be left null
+   * @param {import("./types.js").JsonObject} states - a map with the key-value pair to be persisted
+   * @param {string} [optionalFileName] optional preference filename
    * @returns {Promise<string[]>}                      a Promise that resolves an Array; list of all the values that were persisted / set
    */
   async function setStates(states, optionalFileName) {
     validateObject(states);
-    validateStrings(optionalFileName);
+    optionalFileName && validateStrings(optionalFileName);
 
     const preferenceOb = await getPreferences(optionalFileName);
     const inserted = Object.keys(states).map((key) => (preferenceOb[`${key}`] = `${states[`${key}`]}`));
@@ -692,13 +755,13 @@ function __exports(config = {}) {
   /**
    *  Sets multiple value simultaneously and synchronously
    *
-   * @param {JSON}       states           - a map with the key-value pair to be persisted
-   * @param {String}     optionalFileName - an optional filename used to persist the settings. This can be left null
+   * @param {import("./types.js").JsonObject} states - a map with the key-value pair to be persisted
+   * @param {string} [optionalFileName] optional preference filename
    * @returns {string[]}                    a list of all the values that were persisted / set
    */
   function setStatesSync(states, optionalFileName) {
-    validateStrings(optionalFileName);
     validateObject(states);
+    optionalFileName && validateStrings(optionalFileName);
 
     const preferenceOb = getPreferencesSync(optionalFileName);
     const inserted = Object.keys(states).map((key) => (preferenceOb[`${key}`] = `${states[`${key}`]}`));
@@ -709,13 +772,13 @@ function __exports(config = {}) {
   /**
    * Sets multiple value simultaneously and asynchronously
    *
-   * @param {JSON}     states           - a map with the key-value pair to be persisted
-   * @param {string}   optionalFileName - an optional filename used to persist the settings. This can be left null
-   * @param {Function} callbackfn       - a Node-Js qualified callback with any error that occurred as the first argument and an array as the second argument, representing a list of all the values that were persisted / set
+   * @param {import("./types.js").JsonObject} states - a map with the key-value pair to be persisted
+   * @param {string | null} optionalFileName optional preference filename
+   * @param {import("./types.js").StringArrayCallback} [callbackfn] callback receiving the operation error and persisted values
    */
   function setStates_c(states, optionalFileName, callbackfn = requireFunction) {
-    validateStrings(optionalFileName);
     validateObject(states);
+    optionalFileName && validateStrings(optionalFileName);
 
     getPreferencesWithCallback(optionalFileName, function (err1, preferenceOb) {
       if (err1) {
@@ -738,11 +801,12 @@ function __exports(config = {}) {
    * Asynchronously deletes a single entry
    *
    * @param 	{string}            key               - the key in the preference in which it's value would be deleted
-   * @param 	{string}            optionalFileName  - an optional filename used to persist the settings. This can be left null
+   * @param {string} [optionalFileName] optional preference filename
    * @returns {Promise<boolean>}                    a Promise that resolves to a boolean; indicating if the key was successfully deleted
    */
   async function deleteKey(key, optionalFileName) {
-    validateStrings(key, optionalFileName);
+    validateStrings(key);
+    optionalFileName && validateStrings(optionalFileName);
 
     const preferenceOb = await getPreferences(optionalFileName);
     // check if key is present in preference
@@ -760,13 +824,14 @@ function __exports(config = {}) {
    * Synchronously deletes a single entry
    *
    * @param 	{string}    key               - the key in the preference in which it's value would deleted
-   * @param 	{string}    optionalFileName  - an optional filename used to persist the settings. This can be left null
+   * @param {string} [optionalFileName] optional preference filename
    * @returns {boolean}                    	  indicating if the key was successfully deleted
    */
   function deleteKeySync(key, optionalFileName) {
-    validateStrings(key, optionalFileName);
+    validateStrings(key);
+    optionalFileName && validateStrings(optionalFileName);
 
-    const preferenceOb = getPreferencesSync();
+    const preferenceOb = getPreferencesSync(optionalFileName);
     // check if key is present in preference
     if (hasKeySync(key, optionalFileName)) {
       delete preferenceOb[`${key}`];
@@ -782,11 +847,12 @@ function __exports(config = {}) {
    * Asynchronously deletes a single entry
    *
    * @param {string}    key              - the key in the preference in which it's value would be deleted
-   * @param {string}    optionalFileName - an optional filename used to persist the settings. This can be left null
-   * @param {Function}  callbackfn       - a Node-Js qualified callback with any error that occurred as the first argument and a boolean as the second argument, indicating if the key was successfully deleted
+   * @param {string | null} optionalFileName optional preference filename
+   * @param {import("./types.js").BooleanCallback} callbackfn - callback receiving the operation error and result
    */
   function deleteKey_c(key, optionalFileName, callbackfn = requireFunction) {
-    validateStrings(key, optionalFileName);
+    validateStrings(key);
+    optionalFileName && validateStrings(optionalFileName);
 
     getPreferencesWithCallback(optionalFileName, function (err1, preferenceOb) {
       if (err1) {
@@ -795,7 +861,7 @@ function __exports(config = {}) {
         hasKey_c(key, optionalFileName, function (err2, hasKey) {
           if (hasKey) {
             delete preferenceOb[`${key}`];
-            callbackfn(err2, true);
+            setPreferencesWithCallback(preferenceOb, optionalFileName, callbackfn);
           } else {
             // nothing was deleted, but still return true
             callbackfn(err2, true);
@@ -845,19 +911,5 @@ function __exports(config = {}) {
   return DICTIONARY;
 }
 
-/**
- * An implementation of the API where options have to be set. `useElectronStorage` option has to be set to false to ensure
- * that an exception is not thrown in non-Electron applications
- *
- * @param 	{JSON}     config - the configuration to be used in initialization
- * @returns {Function}          a function to be used in initialization
- */
-module.exports = __exports;
-
-/**
- * A default implementation of the API, options weren't set. `useElectronStorage` option was enabled, disable in non-
- * Electron applications
- *
- * @returns {JSON} the required APIs
- */
-module.exports.defaults = __exports();
+const nodeUserSettings = Object.assign(__exports, { defaults: __exports() });
+module.exports = nodeUserSettings;

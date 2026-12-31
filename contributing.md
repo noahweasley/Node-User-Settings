@@ -1,19 +1,33 @@
 # Contributing to the codebase
 
-- Clone the [repository](https://github.com/noahweasley/Node-User-Settings.git) and run `$ npm install && npm test`
-- Before running `$ npm test` , make sure you have a `.env` file placed at the root of your project and it should have this declaration
+## Setup
 
-```dosini
-# replace values with a valid file path
+Clone the repository and install dependencies:
 
-OPTIONAL_FILENAME="a-proper-file-with-extension"
-NODE_USER_SETTINGS_DIRECTORY="directory/to/save/settings/file"
-NODE_USER_SETTINGS_FILE_PATH="filename/to/save/settings"
-NODE_USER_SETTINGS_OPTIONAL_FILE_PATH="filename/to/save/optional/settings"
+```sh
+git clone https://github.com/noahweasley/Node-User-Settings.git
+cd Node-User-Settings
+npm install
 ```
 
-- After making changes to the APIs, also re-run tests to verify that nothing was broken.
+The test suite can run without a `.env` file. By default, its temporary settings files are created under `test/generated/` and cleaned up after each test. A local `.env` may be used to override the test paths.
 
-- Open a pull request with your changes to the API
+## Development checks
 
-- Wait for a merge
+Run the test suite:
+
+```sh
+npm test
+```
+
+Run ESLint, Prettier, JavaScript type-checking, and JSDoc declaration generation:
+
+```sh
+npm run format
+```
+
+Public TypeScript declarations are generated from JSDoc in `src/index.js` and shared typedefs in `src/types.js`. Update the JSDoc source rather than editing generated files. Use `npm run typecheck` to validate the annotations or `npm run generate:types` to regenerate the declarations in `types/`. The `prepare` script generates declarations before packaging.
+
+## Pull requests
+
+Before opening a pull request, run the tests and `npm run format`. Include a clear description of the change and any relevant test results.

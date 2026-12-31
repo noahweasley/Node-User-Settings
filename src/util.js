@@ -29,6 +29,7 @@ const { IllegalArgumentError } = require("./error");
 
 /**
  * @throws {IllegalArgumentError} if the callback is undefined
+ * @returns {never}
  */
 module.exports.requireFunction = function () {
   throw new IllegalArgumentError("Callback function is required");
@@ -37,7 +38,9 @@ module.exports.requireFunction = function () {
 /**
  * Validates a list of strings
  *
- * @param  {string[]} strings the argument in which the type would be checked
+ * @param {...string} strings the arguments whose types will be checked
+ * @throws {IllegalArgumentError} if an argument is not a string
+ * @returns {void}
  */
 module.exports.validateStrings = function (...strings) {
   strings.forEach((string) => {
@@ -50,7 +53,9 @@ module.exports.validateStrings = function (...strings) {
 /**
  * Validates an array
  *
- * @param {Array} array the argument in which the type would bec checked
+ * @param {*} array the argument to validate
+ * @throws {IllegalArgumentError} if the argument is not an array
+ * @returns {void}
  */
 module.exports.validateArray = function (array) {
   if (!(array && Array.isArray(array))) throw new IllegalArgumentError("array is not of type [Array]");
@@ -59,11 +64,15 @@ module.exports.validateArray = function (array) {
 /**
  * Validates an object, the keys and the values. If schema is not provided, the object would only be checked if it exists
  *
- * @param object the object that will get validated
- * @param schema the schema in which validator will use to check if the object is the correct argument
+ * @param {*} object the object to validate
+ * @param {Object<string, (value: *) => boolean>} [schema] optional property validators
+ * @throws {IllegalArgumentError} if the object or a schema property is invalid
+ * @returns {void}
  */
 module.exports.validateObject = function (object, schema) {
-  if (!(schema && object)) throw new IllegalArgumentError("Argument is required");
+  if (!object) throw new IllegalArgumentError("Argument is required");
+
+  if (!schema) return;
 
   const errors = Object.keys(schema)
     .filter((key) => !schema[key](object[key]))

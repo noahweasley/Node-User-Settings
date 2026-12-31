@@ -13,6 +13,7 @@
 - Callback-based functions available
 - Little or no configurations with Electron JS
 - Universal, works for all Node JS applications
+- TypeScript declarations generated from JSDoc and included in the package
 
 ## Getting Started ☕
 
@@ -24,6 +25,26 @@
 npm i node-user-settings --save
 ```
 
+### TypeScript Support
+
+TypeScript declarations are included with the package and discovered automatically through its `types` entry. No separate `@types` package or manual declaration setup is needed.
+
+```typescript
+import createSettings = require("node-user-settings");
+
+const settings = createSettings({
+  useElectronStorage: false,
+  preferenceFileDir: "./settings",
+  fileName: "Settings",
+  fileExt: "json"
+});
+
+async function loadTheme() {
+  const theme: string = await settings.getState("theme", "system");
+  return theme;
+}
+```
+
 ### API Usage 📝
 
 ---
@@ -33,13 +54,14 @@ npm i node-user-settings --save
 Initialization using exported method
 
 ```javascript
-const settings = require("node-user-settings")([options]);
+const createSettings = require("node-user-settings");
+const settings = createSettings(options);
 ```
 
 In case you don't want to initialize `options` using exported method, initialize it this way
 
 ```javascript
-const settings = require("node-user-settings").defaults;
+const settings = createSettings.defaults;
 ```
 
 **Please note**: You must call `settings.setDefaultPreferenceFilePath(path)` and `settings.setUseElectronStorage(false) (in non-electron applications)` after using `.defaults`, else an error would be thrown
@@ -84,7 +106,7 @@ For Non-Electron JS users 💡
 
 ```javascript
 // preferenceFileName is optional, it defaults to a Settings.json file
-const settings = require("node-user-settings")({
+const settings = createSettings({
   /* required else an error is thrown */
   useElectronStorage: false,
   preferenceFileDir: "path/to/save/preference",
@@ -98,7 +120,7 @@ const settings = require("node-user-settings")({
 
 ```javascript
 // using only preferenceFileName, it is required for you to input the full path to the file
-const settings = require("node-user-settings")({
+const settings = createSettings({
   /* required else an error is thrown */
   useElectronStorage: false,
   preferenceFileName: "path/to/save/preference/Settings.json"
@@ -115,7 +137,7 @@ For Electron JS Users 💡
 const { app } = require("electron");
 const { join } = require("path");
 
-const settings = require("node-user-settings")({
+const settings = createSettings({
   /* useElectronStorage can be left blank, it defaults to true */
   useElectronStorage: true,
   /* electronFilePath can be left blank. Defaults to  path.join("User", "Preferences", "Settings.json")*/
@@ -137,7 +159,7 @@ const { join } = require("path");
 
 // using only preferenceFileName, it is required for you to input the full path to the file
 
-const settings = require("node-user-settings")({
+const settings = createSettings({
   /* useElectronStorage can be left blank, it defaults to true */
   useElectronStorage: true,
   /* electronFilePath can be left blank. Defaults to  path.join("User", "Preferences", "Settings.json")*/

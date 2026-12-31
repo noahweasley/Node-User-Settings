@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "target": "es2021",
+    "strict": false,
+    "noImplicitAny": true,
+    "useUnknownInCatchVariables": false,
+    "noEmit": true
+  },
+  "include": ["src/**/*.js"]
+}

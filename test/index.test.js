@@ -2,6 +2,12 @@ const { describe, expect, test, afterEach } = require("@jest/globals");
 require("dotenv").config();
 const path = require("path");
 
+const testDirectory = path.join(process.cwd(), "test", "generated");
+process.env.NODE_USER_SETTINGS_DIRECTORY ||= testDirectory;
+process.env.NODE_USER_SETTINGS_FILE_PATH ||= path.join(testDirectory, "Settings.json");
+process.env.NODE_USER_SETTINGS_OPTIONAL_FILE_PATH ||= path.join(testDirectory, "Optional.json");
+process.env.OPTIONAL_FILENAME ||= "Optional.json";
+
 const settings = require("../src/index")({
   useElectronStorage: false,
   preferenceFileDir: process.env.NODE_USER_SETTINGS_DIRECTORY,
@@ -30,9 +36,9 @@ describe("General settings api tests", () => {
     expect(path).toBe(process.env.NODE_USER_SETTINGS_FILE_PATH);
   });
 
-  test("throws an exception while trying to use electron storage in non-Electron js application", () => {
+  test("rejects when trying to use electron storage in non-Electron js application", async () => {
     const settings = require("../src/index").defaults;
-    expect(() => settings.getState("moduleName")).toThrowError();
+    await expect(settings.getState("moduleName")).rejects.toThrowError();
   });
 
   test("checks if useElectronStorage flag is false", () => {
